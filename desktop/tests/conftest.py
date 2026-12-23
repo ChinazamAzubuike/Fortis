@@ -37,3 +37,12 @@ os.environ["RAG_LEVEL"] = "standard"
 os.environ["RERANK_BACKEND"] = "none"
 
 import pytest  # noqa: E402
+
+@pytest.fixture(autouse=True)
+def pretend_model_is_loaded(monkeypatch):
+    """Let report tests run on a fresh clone with no model downloaded.
+    The tests use fake AI replies, so no real model is needed. Tests for the
+    "no model" safety check turn it back on themselves."""
+    import engine
+
+    monkeypatch.setattr(engine, "get_backend", lambda: "llama")
