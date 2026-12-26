@@ -218,6 +218,7 @@ def main() -> None:
             width=1280,
             height=860,
             min_size=(960, 640),
+            text_select=True,
         )
 
         def on_loaded():
