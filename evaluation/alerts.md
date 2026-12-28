@@ -35,7 +35,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: Paris, France
 - IP: 203.0.113.55
 - Device: Windows 8, Chrome 90
-- Usual device: Windows 11, Chrome
+- Usual device: Windows 11, latest Chrome
 - App: Gmail
 - Password: Correct
 - MFA: Failed
