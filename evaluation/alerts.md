@@ -9,6 +9,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: Nottingham, UK
 - IP: 203.0.113.10
 - Device: Windows 10, Edge
+- Usual device: Windows 10, Edge
 - App: Application related to IT
 - Password: Correct
 - MFA: Passed
@@ -21,6 +22,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: São Paulo, Brazil
 - IP: 203.0.113.89
 - Device: Windows 7, Chrome
+- Usual device: Windows 10, Edge
 - App: Azure Portal
 - Password: Correct
 - MFA: Passed
@@ -33,6 +35,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: Paris, France
 - IP: 203.0.113.55
 - Device: Windows 8, Chrome 90
+- Usual device: Windows 11, Chrome
 - App: Gmail
 - Password: Correct
 - MFA: Failed
@@ -45,6 +48,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: Glasgow, UK
 - IP: 203.0.113.1
 - Device: Windows 11, Edge
+- Usual device: Windows 11, Edge
 - App: Microsoft Teams
 - Password: Correct
 - MFA: Failed 20 times
@@ -57,6 +61,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: Nottingham, UK
 - IP: 203.0.113.20
 - Device: Windows 11, Chrome
+- Usual device: Windows 11, Chrome
 - App: Microsoft Teams
 - Password: Correct
 - MFA: Failed twice, then passed
@@ -69,6 +74,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: Athens, Greece, then Australia 2 minutes later
 - IP: 203.0.113.38, then 203.0.113.39
 - Device: Windows 11, Chrome
+- Usual device: Windows 11, Chrome
 - App: Unfamiliar application
 - Password: Failed once, then correct
 - MFA: Failed twice, then passed
@@ -81,6 +87,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: Edinburgh, UK
 - IP: 203.0.113.77
 - Device: Windows 11, latest Chrome
+- Usual device: Windows 11, latest Chrome
 - App: Outlook
 - Password: Correct
 - MFA: Passed
@@ -93,6 +100,7 @@ All users, IP addresses and events here are invented. The IPs come from 203.0.11
 - Location: No country stated
 - IP: N/A
 - Device: Windows 11, Chrome
+- Usual device: N/A
 - App: Microsoft Forms
 - Password: N/A
 - MFA: N/A
