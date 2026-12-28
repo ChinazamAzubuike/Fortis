@@ -173,7 +173,7 @@ def main():
     # A new, empty engagement means no old files can affect the answers.
     engagement = call(args.url + "/engagements", "POST", {
         "client_name": "Evaluation", "engagement_name": path.name,
-    })["engagement_id"]
+    })["id"]
 
     results, summary = [], None
     try:
