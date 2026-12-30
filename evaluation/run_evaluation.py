@@ -37,6 +37,21 @@ Choose one of these:
 
 Then explain which clues led you there and what the analyst should do next."""
 
+# Side test only: the same question, but Fortis explains first and decides last.
+QUESTION_VERDICT_LAST = """You are helping a Tier 1 security analyst at a university. Assess this security alert.
+
+{alert}
+
+First explain which clues matter and what the analyst should do next.
+
+Then choose one of these:
+- Compromised: the account has probably been taken over, so act now
+- Needs checking: it is unclear, or someone needs to follow up with the user
+- Fine: there is a normal explanation, so no action is needed
+
+End your answer with one line in exactly this format:
+VERDICT: <your choice>"""
+
 
 def read_alerts():
     """Split alerts.md into {alert number: alert text}."""
@@ -148,11 +163,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", default="baseline", help="a name for this test")
     parser.add_argument("--runs", type=int, default=1, help="how many times to ask each alert")
+    parser.add_argument("--verdict-last", action="store_true",
+                        help="side test: Fortis explains first, then gives its verdict")
     parser.add_argument("--url", default="http://127.0.0.1:8757")
     args = parser.parse_args()
     if args.runs < 1 or not re.fullmatch(r"[A-Za-z0-9_-]+", args.label):
         sys.exit("--runs must be 1 or more, and --label can only use letters, numbers, - and _")
 
+    question = QUESTION_VERDICT_LAST if args.verdict_last else QUESTION
     alerts, answers = read_alerts(), read_answers()
     if not alerts or set(alerts) != set(answers):
         sys.exit("alerts.md and answer-key.md don't have the same alert numbers.")
@@ -171,7 +189,7 @@ def main():
         "model": Path(str(status.get("active_model")).replace("\\", "/")).name,
         "commit": git("rev-parse", "--short", "HEAD")
         + (" (with uncommitted changes)" if git("status", "--porcelain", "--untracked-files=no") else ""),
-        "question": QUESTION,
+        "question": question,
     }
     folder = HERE / "results"
     folder.mkdir(exist_ok=True)
@@ -190,7 +208,7 @@ def main():
                 start = time.time()
                 reply = call(args.url + "/chat", "POST", {
                     "engagement_id": engagement,
-                    "message": QUESTION.format(alert=alert),
+                    "message": question.format(alert=alert),
                 })["reply"]
                 verdict = find_verdict(reply)
                 results.append({
