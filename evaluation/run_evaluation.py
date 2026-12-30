@@ -23,7 +23,7 @@ VERDICTS = ["Compromised", "Needs checking", "Fine"]
 
 # Every alert gets exactly the same question, so the test is fair.
 # Don't change this between the "before" and "after" tests.
-QUESTION = """You are helping a Tier 1 security analyst at a university. Assess this sign-in alert.
+QUESTION = """You are helping a Tier 1 security analyst at a university. Assess this security alert.
 
 {alert}
 
@@ -32,7 +32,7 @@ VERDICT: <your choice>
 
 Choose one of these:
 - Compromised: the account has probably been taken over, so act now
-- Needs checking: it is unclear, so more information is needed
+- Needs checking: it is unclear, or someone needs to follow up with the user
 - Fine: there is a normal explanation, so no action is needed
 
 Then explain which clues led you there and what the analyst should do next."""
@@ -94,6 +94,12 @@ def summarise(results):
         "answers": total,
         "correct": sum(r["correct"] for r in results),
         "accuracy_percent": round(100 * sum(r["correct"] for r in results) / total, 1),
+        # For each verdict: how many Fortis got right, out of how many there were.
+        "by_verdict": {
+            v: [sum(r["correct"] for r in results if r["expected"] == v),
+                sum(r["expected"] == v for r in results)]
+            for v in VERDICTS
+        },
         "compromised_total": len(attacks),
         "compromised_not_caught": sum(r["fortis"] != "Compromised" for r in attacks),
         "compromised_called_fine": sum(r["fortis"] == "Fine" for r in attacks),
@@ -117,6 +123,7 @@ def save(path, info, results):
         f"- Model: {info['model']}",
         f"- Code version: {info['commit']}",
         f"- Correct: {s['correct']} out of {s['answers']} ({s['accuracy_percent']}%)",
+        *[f"- {v}: {right} out of {n} correct" for v, (right, n) in s["by_verdict"].items()],
         f"- Compromised alerts not caught: {s['compromised_not_caught']} out of {s['compromised_total']}"
         f" ({s['compromised_called_fine']} called Fine)",
         f"- Fine alerts called Compromised: {s['fine_called_compromised']} out of {s['fine_total']}",
@@ -209,6 +216,8 @@ def main():
     expected = len(alerts) * args.runs
     if summary:
         print(f"\nScore: {summary['correct']} out of {summary['answers']} ({summary['accuracy_percent']}%)")
+        for verdict, (right, n) in summary["by_verdict"].items():
+            print(f"   {verdict}: {right} out of {n}")
         print(f"Saved to evaluation/results/{path.name}.md")
     if len(results) < expected:
         sys.exit(f"INCOMPLETE: only {len(results)} of {expected} answers. Don't use this as your baseline.")

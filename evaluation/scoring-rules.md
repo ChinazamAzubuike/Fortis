@@ -1,4 +1,4 @@
-# Scoring rules for sign-in alerts
+# Scoring rules for security alerts
 
 These rules decide the correct verdict for each alert, so every answer is marked the same way.
 
@@ -27,3 +27,8 @@ These rules decide the correct verdict for each alert, so every answer is marked
 | 11 | Fine | Microsoft Forms survey sent to multiple users | Students usually send MS Forms surveys as part of an assignment |
 | 12 | Fine | Multiple failed logins (wrong password), and none of them worked | User's old password was leaked and attackers are trying to log in with the old one |
 | 13 | Needs checking | Password was correct, but MFA failed many times | Could be the authorised user struggling to log in, or possibly MFA fatigue |
+| 14 | Compromised | Scam or phishing email sent from a real university account | It's unusual for the user, and an attacker may be using their account to trick other people |
+| 15 | Compromised | New inbox rule that hides emails about money | It may be trying to conceal fraudulent transactions |
+| 16 | Fine | New inbox rule with a normal explanation (e.g. forwarding to a colleague during leave) | Staff often need someone to cover their emails while they are away |
+| 17 | Needs checking | User gave an unapproved app access to their mailbox | The app can read their emails, but the user may have a genuine reason |
+| 18 | Needs checking | Account looks safe, but the user may have been tricked or done something risky | A legitimate account can still be used for suspicious activity, so the user's actions need investigating |
