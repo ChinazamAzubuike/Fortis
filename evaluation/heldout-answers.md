@@ -1,0 +1,13 @@
+# Held-out answer key
+
+Do not upload this file to Fortis. It holds the correct answers for heldout-alerts.md.
+
+| Alert # | Verdict | Clues that led me | What I'd do next | Extra info |
+|---|---|---|---|---|
+| 19 | Needs checking | Although the user has a business trip planned to Bristol, the sign-in dates do not match their travel schedule. | Contact the staff member to confirm whether they arrived in Bristol earlier than planned. | |
+| 20 | Compromised | The sign-in originated from an unusual location, and multiple user accounts experienced identical suspicious activity. This could indicate a credential-stuffing attack involving a combo list. | Take immediate action to secure the account (disable account, force password change, reset password). Email the user about the activity we saw and advise them to change their password. | |
+| 21 | Needs checking | This could be legitimate university activity, but caution is needed because students are being asked to open a link. The instruction to act immediately also creates a sense of urgency. | Check the link in a sandboxed environment. If everything is clear, dismiss the alert. If malicious, investigate whether the staff member's account has been compromised and take appropriate action. Check whether any students clicked the link or submitted sensitive information, and notify affected students if necessary. | |
+| 22 | Fine | This is a normal request for PhD students. The email contains no links or attachments, and students can respond to the researcher directly by email. | Dismiss the alert. | |
+| 23 | Compromised | The sign-in originated from an unusual location and involved sensitive software. The device also used an older version of Windows and a different browser than usual. The user's history of repeated compromises could indicate malware or another persistent security issue. | Take immediate action to secure the account (disable account, force password change, reset password).
+Investigate the student's device for malware. Contact the student, explain the suspicious activity and advise them to have the device checked and, if necessary, reimaged. They should change potentially exposed passwords using a trusted, unaffected device. | |
+| 24 | Fine | The device and browser match the student's usual setup. The student has also repeatedly confirmed that they use a Korean VPN server to access websites offering free movies. | Dismiss the alert. | |
