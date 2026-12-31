@@ -192,6 +192,28 @@ dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18
   .tag.on::before { animation: pulse 2s infinite; }
 }
 @keyframes pulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+/* ---------- alert triage ---------- */
+#dlg-triage { width: 760px; max-height: 90vh; overflow-y: auto; margin: auto; }
+#dlg-triage textarea {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+  border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.5; font-family: var(--font-mono); resize: vertical;
+}
+#dlg-triage textarea:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+#dlg-triage h4 { font-size: 13px; font-weight: 600; margin: 20px 0 8px; }
+#tr-verdict-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border); margin-top: 20px; padding-top: 18px; }
+#tr-verdict { font-size: 22px; font-weight: 700; }
+#tr-verdict.compromised { color: var(--err); } #tr-verdict.needs-checking { color: var(--warn); } #tr-verdict.fine { color: var(--ok); }
+#tr-rule, #tr-note { color: var(--muted); font-size: 13px; margin-top: 6px; }
+#tr-clues p, #tr-history p { font-size: 13px; }
+#dlg-triage table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#dlg-triage th, #dlg-triage td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+#dlg-triage th { color: var(--muted); font-weight: 600; }
+#dlg-triage td .why { color: var(--muted); margin-top: 2px; }
+#tr-steps { padding-left: 20px; font-size: 14px; line-height: 1.6; }
+#tr-explain { font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+#tr-decide { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-top: 20px; }
+#tr-decide h4 { margin-top: 0; }
+#tr-msg { font-size: 13px; margin-top: 10px; min-height: 18px; color: var(--muted); }
 ::-webkit-scrollbar { width: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -219,6 +241,7 @@ dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18
     <span class="eng-title" id="eng-title">No engagement selected</span>
     <span class="spacer"></span>
     <button id="clear-chat-btn" title="Delete the saved chat history for this engagement" style="display:none">Clear chat</button>
+    <button id="triage-btn">Triage alert</button>
     <button id="model-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:6px"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010-2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Model</button>
   </div>
   <div id="chat"><div id="chat-inner">
@@ -294,6 +317,46 @@ dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18
   <div id="dl-status"></div>
   <div class="row">
     <button onclick="dlgModel.close()">Close</button>
+  </div>
+</dialog>
+
+<!-- alert triage dialog -->
+<dialog id="dlg-triage" aria-labelledby="tr-title">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+    <h3 id="tr-title" style="margin:0">Triage alert</h3>
+    <button class="dlg-close" aria-label="Close dialog">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <label for="tr-alert">Paste one alert, with one detail per line</label>
+  <textarea id="tr-alert" rows="9" placeholder="- User: Student&#10;- Location: Paris, France&#10;- Device: Windows 8, Chrome&#10;- Usual device: Windows 11, Chrome&#10;- MFA: Passed&#10;- Other info: user normally signs in from Leeds (UK)"></textarea>
+  <div class="row" style="margin-top:12px">
+    <button id="tr-history-btn">Past decisions</button>
+    <button id="tr-run" class="primary">Triage</button>
+  </div>
+  <div id="tr-error" role="alert" style="color:var(--err);font-size:13px"></div>
+  <div id="tr-history" hidden></div>
+  <div id="tr-result" hidden>
+    <div id="tr-verdict-row"><span id="tr-verdict"></span><span id="tr-priority"></span></div>
+    <div id="tr-rule"></div>
+    <div id="tr-note"></div>
+    <h4>Clues</h4>
+    <div id="tr-clues"></div>
+    <div id="tr-indicators"></div>
+    <h4>Why</h4>
+    <div id="tr-explain" aria-live="polite"></div>
+    <h4>Suggested next steps</h4>
+    <ol id="tr-steps"></ol>
+    <div id="tr-decide">
+      <h4>Your decision</h4>
+      <p style="font-size:13px;color:var(--muted)">Fortis only suggests. It won't change anything on the account.</p>
+      <label for="tr-final">Final verdict</label>
+      <select id="tr-final"><option>Compromised</option><option>Needs checking</option><option>Fine</option></select>
+      <label for="tr-reason" id="tr-reason-label">Notes (optional)</label>
+      <input id="tr-reason" maxlength="1000">
+      <div class="row"><button id="tr-save" class="primary">Approve</button></div>
+      <div id="tr-msg" role="status"></div>
+    </div>
   </div>
 </dialog>
 
@@ -1044,6 +1107,127 @@ async function refreshHardwareInfo() {
     hardwareInfo = st.hardware || null;
   } catch { hardwareInfo = null; }
 }
+
+/* ---------- alert triage ---------- */
+const dlgTriage = $('dlg-triage');
+let triaged = null;        // { alert, result } currently on screen
+let triageRun = 0;         // ignores slow replies for an older alert
+
+// Alerts can contain anything, so text is added with textContent, never as HTML.
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function makeTable(headings, rows) {
+  const table = el('table'), head = el('tr');
+  headings.forEach(h => head.appendChild(el('th', h)));
+  table.appendChild(head);
+  rows.forEach(cells => {
+    const row = el('tr');
+    cells.forEach(c => { const td = el('td'); td.append(...[].concat(c)); row.appendChild(td); });
+    table.appendChild(row);
+  });
+  return table;
+}
+const postJson = (path, body) => api(path, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+function errorText(e) {
+  try { const d = JSON.parse(e.message).detail; return typeof d === 'string' ? d : 'Something went wrong.'; }
+  catch { return e.message || 'Something went wrong.'; }
+}
+
+$('triage-btn').onclick = () => { dlgTriage.showModal(); $('tr-alert').focus(); };
+
+function updateDecision() {
+  const changed = triaged && $('tr-final').value !== triaged.result.verdict;
+  $('tr-save').textContent = changed ? 'Save changed verdict' : 'Approve';
+  $('tr-reason-label').textContent = changed ? 'Why did you change it? (required)' : 'Notes (optional)';
+}
+$('tr-final').onchange = updateDecision;
+
+$('tr-run').onclick = async () => {
+  const alertText = $('tr-alert').value.trim();
+  const run = ++triageRun;
+  $('tr-error').textContent = '';
+  $('tr-history').hidden = true;
+  $('tr-result').hidden = true;
+  if (!alertText) { $('tr-error').textContent = 'Paste an alert first.'; return; }
+  let result;
+  try { result = await postJson('/triage', { alert: alertText }); }
+  catch (e) { if (run === triageRun) $('tr-error').textContent = errorText(e); return; }
+  if (run !== triageRun) return;
+  triaged = { alert: alertText, result };
+
+  $('tr-verdict').textContent = result.verdict;
+  $('tr-verdict').className = result.verdict.toLowerCase().replace(' ', '-');
+  $('tr-priority').textContent = result.priority + ' priority';
+  $('tr-priority').className = 'sev-' + result.priority.toLowerCase();
+  $('tr-rule').textContent = result.rule;
+  $('tr-note').textContent = result.note;
+
+  $('tr-clues').replaceChildren(result.clues.length
+    ? makeTable(['Clue', 'Strength', 'MITRE ATT&CK'], result.clues.map(c => [
+        [el('strong', c.name), el('div', c.why, 'why')], c.strength,
+        c.attack_id ? [el('div', c.attack_id), el('div', c.attack_name, 'why')] : '',
+      ]))
+    : el('p', 'No known clues found.'));
+  $('tr-indicators').replaceChildren(...(result.indicators.length
+    ? [el('h4', 'Things to look up'), makeTable(['Type', 'Value', 'Note'], result.indicators.map(i => [i.type, i.value, i.note]))]
+    : []));
+  $('tr-steps').replaceChildren(...result.next_steps.map(s => el('li', s)));
+  $('tr-final').value = result.verdict;
+  $('tr-reason').value = '';
+  $('tr-save').disabled = false;
+  $('tr-msg').textContent = '';
+  updateDecision();
+  $('tr-explain').textContent = 'Fortis is writing an explanation…';
+  $('tr-result').hidden = false;
+  $('tr-verdict-row').scrollIntoView({ block: 'nearest' });
+
+  try {
+    const reply = await postJson('/triage/explain', { alert: alertText });
+    if (run === triageRun) $('tr-explain').textContent = reply.explanation;
+  } catch {
+    if (run === triageRun) $('tr-explain').textContent = 'The explanation is not available right now. The verdict and clues still apply.';
+  }
+};
+
+$('tr-save').onclick = async () => {
+  if (!triaged) return;
+  const msg = $('tr-msg');
+  msg.style.color = 'var(--muted)';
+  $('tr-save').disabled = true;
+  try {
+    const saved = await postJson('/triage/decision', {
+      alert: triaged.alert, final_verdict: $('tr-final').value, reason: $('tr-reason').value,
+    });
+    msg.style.color = 'var(--ok)';
+    msg.textContent = saved.changed
+      ? `Saved. You changed it from ${saved.suggested_verdict} to ${saved.final_verdict}.`
+      : `Saved. You approved ${saved.final_verdict}.`;
+  } catch (e) {
+    msg.style.color = 'var(--err)';
+    msg.textContent = errorText(e);
+    $('tr-save').disabled = false;
+  }
+};
+
+$('tr-history-btn').onclick = async () => {
+  const box = $('tr-history');
+  if (!box.hidden) { box.hidden = true; return; }
+  $('tr-error').textContent = '';
+  try {
+    const rows = await api('/triage/history');
+    box.replaceChildren(el('h4', 'Past decisions'), rows.length
+      ? makeTable(['When', 'Fortis suggested', 'You decided', 'Clues', 'Reason'], rows.map(d => [
+          new Date(d.decided_at).toLocaleString(), d.suggested_verdict, d.final_verdict, d.clues || 'None', d.reason]))
+      : el('p', 'No decisions saved yet.'));
+    box.hidden = false;
+  } catch (e) { $('tr-error').textContent = errorText(e); }
+};
 
 /* ---------- composer ---------- */
 const input = $('input');

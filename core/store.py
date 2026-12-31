@@ -54,6 +54,17 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_messages_engagement
     ON chat_messages(engagement_id, id);
+
+CREATE TABLE IF NOT EXISTS triage_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    alert TEXT NOT NULL,
+    suggested_verdict TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    clues TEXT NOT NULL,
+    final_verdict TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    decided_at TEXT NOT NULL
+);
 """
 
 
@@ -278,3 +289,27 @@ def clear_chat_history(engagement_id: str) -> int:
             "DELETE FROM chat_messages WHERE engagement_id = ?", (clean(engagement_id),)
         )
         return cur.rowcount
+
+
+# ---- Triage decisions (what the analyst approved or changed) ---------------
+
+def add_triage_decision(alert: str, suggested_verdict: str, priority: str,
+                        clues: List[str], final_verdict: str, reason: str = "") -> Dict:
+    decided_at = _now()
+    with _conn() as conn:
+        cur = conn.execute(
+            "INSERT INTO triage_decisions (alert, suggested_verdict, priority, clues, "
+            "final_verdict, reason, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (clean(alert), suggested_verdict, priority, ", ".join(clues),
+             final_verdict, clean(reason).strip(), decided_at),
+        )
+        return {"id": cur.lastrowid, "decided_at": decided_at}
+
+
+def list_triage_decisions(limit: int = 20) -> List[Dict]:
+    """Newest first."""
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM triage_decisions ORDER BY id DESC LIMIT ?", (max(1, min(int(limit), 200)),)
+        ).fetchall()
+        return [dict(r) for r in rows]

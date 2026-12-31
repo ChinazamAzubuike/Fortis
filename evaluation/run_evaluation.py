@@ -3,6 +3,9 @@
 How to use it (Fortis must already be open with a model selected):
     python evaluation/run_evaluation.py --label baseline
     python evaluation/run_evaluation.py --label baseline --runs 3
+    python evaluation/run_evaluation.py --label triage --triage
+
+To use different alerts, add --alerts and --answers with file names from this folder.
 
 Written with help from Claude (Anthropic). The alerts, scoring rules and
 answers are my own.
@@ -53,17 +56,17 @@ End your answer with one line in exactly this format:
 VERDICT: <your choice>"""
 
 
-def read_alerts():
-    """Split alerts.md into {alert number: alert text}."""
-    text = (HERE / "alerts.md").read_text(encoding="utf-8")
+def read_alerts(name="alerts.md"):
+    """Split the alerts file into {alert number: alert text}."""
+    text = (HERE / name).read_text(encoding="utf-8")
     parts = re.split(r"^## Alert (\d+).*$", text, flags=re.M)
     return {int(parts[i]): parts[i + 1].strip() for i in range(1, len(parts), 2)}
 
 
-def read_answers():
-    """Read the correct verdicts from answer-key.md."""
+def read_answers(name="answer-key.md"):
+    """Read the correct verdicts from the answers file."""
     answers = {}
-    for line in (HERE / "answer-key.md").read_text(encoding="utf-8").splitlines():
+    for line in (HERE / name).read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) > 1 and cells[0].isdigit():
             if cells[1] not in VERDICTS:
@@ -90,6 +93,16 @@ def call(url, method="GET", data=None):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(request, timeout=1800) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def ask_triage(url, alert):
+    """Use the Triage alert feature instead of the chat."""
+    result = call(url + "/triage", "POST", {"alert": alert})
+    clues = "\n".join(
+        f"- {c['name']} ({c['strength']})" + (f", {c['attack_id']} {c['attack_name']}" if c["attack_id"] else "")
+        for c in result["clues"]
+    ) or "- None"
+    return f"VERDICT: {result['verdict']}\n\nPriority: {result['priority']}\n\nRule: {result['rule']}\n\nClues:\n\n{clues}"
 
 
 def git(*args):
@@ -136,6 +149,7 @@ def save(path, info, results):
         f"# Results: {info['label']}", "",
         f"- Date: {info['date']}",
         f"- Model: {info['model']}",
+        f"- Alerts: {info['alerts_file']}",
         f"- Code version: {info['commit']}",
         f"- Correct: {s['correct']} out of {s['answers']} ({s['accuracy_percent']}%)",
         *[f"- {v}: {right} out of {n} correct" for v, (right, n) in s["by_verdict"].items()],
@@ -165,21 +179,28 @@ def main():
     parser.add_argument("--runs", type=int, default=1, help="how many times to ask each alert")
     parser.add_argument("--verdict-last", action="store_true",
                         help="side test: Fortis explains first, then gives its verdict")
+    parser.add_argument("--triage", action="store_true",
+                        help="test the Triage alert feature instead of the chat")
+    parser.add_argument("--alerts", default="alerts.md", help="alerts file to use")
+    parser.add_argument("--answers", default="answer-key.md", help="answers file to use")
     parser.add_argument("--url", default="http://127.0.0.1:8757")
     args = parser.parse_args()
     if args.runs < 1 or not re.fullmatch(r"[A-Za-z0-9_-]+", args.label):
         sys.exit("--runs must be 1 or more, and --label can only use letters, numbers, - and _")
 
     question = QUESTION_VERDICT_LAST if args.verdict_last else QUESTION
-    alerts, answers = read_alerts(), read_answers()
+    try:
+        alerts, answers = read_alerts(args.alerts), read_answers(args.answers)
+    except FileNotFoundError as error:
+        sys.exit(f"Can't find {error.filename}")
     if not alerts or set(alerts) != set(answers):
-        sys.exit("alerts.md and answer-key.md don't have the same alert numbers.")
+        sys.exit(f"{args.alerts} and {args.answers} don't have the same alert numbers.")
 
     try:
         status = call(args.url + "/api/model/status")
     except urllib.error.URLError:
         sys.exit("Can't reach Fortis. Open the app first, then run this again.")
-    if status.get("warning"):
+    if status.get("warning") and not args.triage:
         sys.exit("Fortis has no working model: " + str(status["warning"]))
 
     now = datetime.now()
@@ -189,14 +210,18 @@ def main():
         "model": Path(str(status.get("active_model")).replace("\\", "/")).name,
         "commit": git("rev-parse", "--short", "HEAD")
         + (" (with uncommitted changes)" if git("status", "--porcelain", "--untracked-files=no") else ""),
+        "alerts_file": args.alerts,
         "question": question,
     }
+    if args.triage:
+        info["model"] = "None (the triage rules pick the verdict)"
+        info["question"] = "None (the alert goes straight to the Triage alert feature)"
     folder = HERE / "results"
     folder.mkdir(exist_ok=True)
     path = folder / f"{args.label}-{now:%Y%m%d-%H%M%S}"
 
     # A new, empty engagement means no old files can affect the answers.
-    engagement = call(args.url + "/engagements", "POST", {
+    engagement = None if args.triage else call(args.url + "/engagements", "POST", {
         "client_name": "Evaluation", "engagement_name": path.name,
     })["id"]
 
@@ -206,10 +231,13 @@ def main():
             for number, alert in alerts.items():
                 print(f"Run {run}, alert {number}: asking Fortis...", flush=True)
                 start = time.time()
-                reply = call(args.url + "/chat", "POST", {
-                    "engagement_id": engagement,
-                    "message": question.format(alert=alert),
-                })["reply"]
+                if args.triage:
+                    reply = ask_triage(args.url, alert)
+                else:
+                    reply = call(args.url + "/chat", "POST", {
+                        "engagement_id": engagement,
+                        "message": question.format(alert=alert),
+                    })["reply"]
                 verdict = find_verdict(reply)
                 results.append({
                     "run": run, "alert": number, "expected": answers[number],
@@ -226,10 +254,11 @@ def main():
     except KeyboardInterrupt:
         print("\nStopped by you.")
     finally:
-        try:
-            call(f"{args.url}/engagements/{engagement}", "DELETE")
-        except OSError:
-            pass
+        if engagement:
+            try:
+                call(f"{args.url}/engagements/{engagement}", "DELETE")
+            except OSError:
+                pass
 
     expected = len(alerts) * args.runs
     if summary:
