@@ -104,6 +104,55 @@ def test_example_ips_are_labelled():
     assert t.find_indicators("203.0.113.5")[0]["note"] == "Example address used for testing"
 
 
+# ---- Version 2: clues added after the first held-out test ----
+
+AWAY = NORMAL.replace("Location: Leeds, UK", "Location: Oslo, Norway")
+AWAY_NEW_DEVICE = AWAY.replace("- Device: Windows 11, Edge", "- Device: MacBook, Safari")
+
+
+def test_many_accounts_is_only_decisive_when_the_activity_is_suspicious():
+    same = ", 12 other students had the same activity from the same IP"
+    assert t.triage(AWAY_NEW_DEVICE)["verdict"] == "Needs checking"
+    assert t.triage(AWAY_NEW_DEVICE + same)["verdict"] == "Compromised"
+    assert t.triage(NORMAL + same)["verdict"] == "Fine"  # e.g. a class in the library
+
+
+def test_email_that_rushes_people_to_a_link():
+    email = "- What happened: Staff member sent an email to 90 students with a link to their timetable. "
+    assert t.triage(email + "They should check it immediately")["verdict"] == "Needs checking"
+    assert t.triage(email + "They can check it whenever they like")["verdict"] == "Fine"
+
+
+@pytest.mark.parametrize("dates,clue", [
+    ("that starts 2 days after this sign-in", "trip_days_off"),
+    ("but it starts in 6 days", "trip_days_off"),
+    ("but it starts in 7 days", "trip_far_off"),
+    ("but it starts in 2 months", "trip_far_off"),
+    ("that started 2 days ago", "approved_trip"),
+])
+def test_trip_dates(dates, clue):
+    assert clue in ids(AWAY + ", user has an approved trip to Norway " + dates)
+
+
+def test_repeated_password_resets():
+    assert t.triage(NORMAL + ", password was reset 4 times in the last 7 days")["verdict"] == "Compromised"
+    assert t.triage(NORMAL + ", password was reset once last week")["verdict"] == "Fine"
+
+
+def test_confirmed_before_explains_the_vpn_but_nothing_more_serious():
+    vpn, known = ", IP is a VPN", ", user has confirmed this VPN before"
+    assert t.triage(AWAY + vpn)["verdict"] == "Needs checking"
+    assert t.triage(AWAY + vpn + known)["verdict"] == "Fine"
+    assert t.triage(AWAY_NEW_DEVICE + vpn + known)["verdict"] == "Needs checking"
+    assert t.triage(AWAY + vpn + known + ", user clicked a phishing link")["verdict"] == "Compromised"
+
+
+def test_usual_device_and_location_needs_the_same_town_and_browser():
+    assert "usual_sign_in" in ids(NORMAL)
+    assert "usual_sign_in" not in ids(NORMAL.replace("Location: Leeds, UK", "Location: Bristol, UK"))
+    assert "usual_sign_in" not in ids(NORMAL.replace("- Device: Windows 11, Edge", "- Device: Windows 11, Chrome"))
+
+
 # ---- Web endpoints ----
 
 @pytest.fixture

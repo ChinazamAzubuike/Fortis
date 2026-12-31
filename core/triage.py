@@ -35,6 +35,10 @@ CLUES = {
                    "The account is already being used to trick other people.", "T1534"),
     "hiding_rule": ("Decisive", "Inbox rule that hides money emails",
                     "It could be an attempt to conceal fraudulent transactions.", "T1564.008"),
+    "many_accounts": ("Decisive", "Same suspicious activity on several accounts",
+                      "Attackers often try a list of stolen passwords on lots of accounts at once.", "T1110"),
+    "many_resets": ("Decisive", "Password reset several times recently",
+                    "The user may have malware on their device that keeps giving the new password away.", "T1078"),
     "repeat_compromise": ("Strong", "Account was compromised before",
                           "The user may have malware, or went back to an old password.", "T1078"),
     "old_windows": ("Strong", "Very old Windows version",
@@ -53,6 +57,14 @@ CLUES = {
                       "Email is not a safe way to send card or bank details.", None),
     "two_countries": ("Strong", "Two countries within minutes",
                       "Nobody can travel that fast.", "T1078"),
+    "urgent_link_backed": ("Strong", "Email that rushes people to open a link, plus another warning sign",
+                           "With something else unusual, this looks more like phishing than a normal reminder.", "T1566"),
+    "trip_far_off": ("Strong", "Trip dates are a week or more out",
+                     "The trip can't explain where the user signed in from.", "T1078"),
+    "urgent_link": ("Medium", "Email that rushes people to open a link",
+                    "It could be staff helping people do things on time, but phishing emails do this too.", "T1566"),
+    "trip_days_off": ("Medium", "Trip dates don't match",
+                      "The user may have travelled a few days early or stayed longer.", "T1078"),
     "two_countries_vpn": ("Medium", "Two countries within minutes, using a VPN",
                           "A VPN could explain this, but it still needs checking.", "T1078"),
     "different_device": ("Medium", "Different device from usual",
@@ -73,10 +85,14 @@ CLUES = {
                       "The user may have forgotten their password, or someone guessed it.", "T1110"),
     "unfamiliar_app": ("Weak", "Unfamiliar app",
                        "It may be harmless, but ask the user about it.", None),
+    "many_accounts_normal": ("Weak", "Same activity on several accounts",
+                             "This is only a big warning sign if the activity itself is suspicious.", None),
     "usual_sign_in": ("Reassuring", "Usual device and location",
                       "Only slightly reassuring, as an attacker could match both.", None),
     "approved_trip": ("Reassuring", "Approved trip",
                       "This explains the new location, but not a new device.", None),
+    "confirmed_before": ("Reassuring", "User has confirmed this before",
+                         "This explains the location and VPN, but not a new device or anything more serious.", None),
     "approved_leave": ("Reassuring", "Cover during leave",
                        "Forwarding emails to a colleague during leave is normal.", None),
 }
@@ -239,6 +255,69 @@ def find_indicators(text: str) -> List[Dict[str, str]]:
 
 # ---- Finding the clues -----------------------------------------------------
 
+_PEOPLE = r"(?:students?|staff|users?|accounts?|people|members?|colleagues|employees|mailboxes)"
+_SAME = r"(?:same|identical)\s+(?:\w+\s+){0,2}?(?:ip|activity|activities|sign-?ins?|log-?ins?|device|behaviou?r|location|address|alerts?|pattern|vpn|minute|thing)"
+_AMOUNT = r"(?:\d[\d,]*\+?|" + "|".join(_NUMBER_WORDS) + ")"
+
+
+def _many_accounts(text: str) -> bool:
+    """Three or more other accounts did the same thing."""
+    match = _said(r"\b(?:" + _AMOUNT + r"\s+(?:of\s+)?(?:\w+\s+){0,2}|other\s+(?:\w+\s+)?)" + _PEOPLE + r"\b[^.;]{0,60}\b" + _SAME + r"\b"
+                  r"|\b" + _SAME + r"\b[^.;]{0,60}\b(?:on|across|by|for|from|with|against|into|in to)\s+(?:over\s+|more than\s+|at least\s+)?"
+                  + _AMOUNT + r"\s+(?:\w+\s+){0,2}" + _PEOPLE + r"\b", text)
+    if not match:
+        return False
+    amount = re.search(r"\b(" + _AMOUNT + r")\s+(?:of\s+)?(?:\w+\s+){0,2}" + _PEOPLE, match.group(), re.I)
+    return _count(amount.group(1)) >= 3 if amount else True
+
+
+def _reset_often(text: str) -> bool:
+    """Three or more recent password resets that weren't just forgotten passwords."""
+    for sentence in re.split(r"[.;\n]", text):
+        if not re.search(r"\bpasswords?\b", sentence, re.I) or re.search(r"\bforg[eo]t|\byears?\b", sentence, re.I):
+            continue
+        times = re.search(r"\b(?:reset|resets|changed)\b[^,]{0,30}?\b(" + _AMOUNT + r")\s+times\b"
+                          r"|\b(" + _AMOUNT + r")\s+(?:\w+\s+){0,2}(?:password\s+)?resets\b|\b(repeatedly)\s+reset\b", sentence, re.I)
+        if times and _count(next(g for g in times.groups() if g)) >= 3 and not _NEGATION.search(sentence[:times.start()][-30:]):
+            return True
+    return False
+
+
+def _confirmed_before(text: str) -> bool:
+    """The user has already explained this activity in an earlier alert."""
+    confirmed = _said(r"\b(?:users?|students?|staff(?: member)?|they|he|she)\s+(?:(?:has|had|have|also|already|always|previously|repeatedly)\s+){0,3}"
+                      r"(?:confirmed|explained|verified|told us|said)\b[^.;]{0,80}", text)
+    earlier = _said(r"\b(?:previous(?:ly)?|before|in the past|past alerts?|earlier alerts?|(?:each|every) (?:occasion|time)|last time|repeatedly|already)\b", text)
+    return bool(confirmed and earlier)
+
+
+def _trip_dates_wrong(text: str) -> Optional[str]:
+    """Spot a trip that doesn't line up with the sign-in. A week or more is Strong."""
+    trip = r"(?:trip|travel|visit|conference|placement|holiday)"
+    for sentence in re.split(r"[.;\n]", text):
+        if not re.search(r"\b" + trip + r"\b", sentence, re.I):
+            continue
+        gap = re.search(r"\b(\d+|an?|few|couple of|" + "|".join(_NUMBER_WORDS) + r")\s+(day|week|month)s?\s+(?:\w+\s+)?"
+                        r"(after|before|later|earlier|early|ago|away|from now)\b", sentence, re.I)
+        ahead = re.search(r"\b(?:in|another|for)\s+(\d+|an?|few|couple of|" + "|".join(_NUMBER_WORDS) + r")\s+(day|week|month)s?\b", sentence, re.I)
+        mismatch = re.search(r"\b(supposed to|not (?:start|begin|due|until)|(?:doesn't|does not|didn't|did not|don't|do not) (?:start|begin|match)|"
+                             r"only starts?|starts?|begins?|(?:already )?(?:ended|finished|over)|next (?:week|month|year)|last (?:week|month|year))\b",
+                             sentence, re.I)
+        if not mismatch:
+            continue
+        if not gap and not ahead and not re.search(r"\bnot\b|n't\b|supposed to|ended|finished|over\b|next (?:week|month|year)", sentence, re.I):
+            continue
+        if re.search(r"\bnext (?:month|year)\b|\blast (?:month|year)\b", sentence, re.I):
+            return "trip_far_off"
+        if gap or ahead:
+            number, unit = (gap or ahead).group(1).lower(), (gap or ahead).group(2).lower()
+            amount = {"a": 1, "an": 1, "few": 3, "couple of": 2}.get(number) or _count(number)
+            days = amount * {"day": 1, "week": 7, "month": 30}[unit]
+            return "trip_far_off" if days >= 7 else "trip_days_off" if days else None
+        return "trip_days_off"
+    return None
+
+
 def find_clues(text: str) -> List[Dict[str, str]]:
     f = parse_alert(text)
     keys: List[str] = []
@@ -276,8 +355,11 @@ def find_clues(text: str) -> List[Dict[str, str]]:
             and not re.search(r"\b(no|not|unknown|n/a)\b", location, re.I)
     if re.search(r"never\s+(?:been\s+)?(?:logged|signed)[\s-]*(?:in|on)?(?:to)?\s+from", text, re.I) and here != home[:1]:
         new_country = True
+    wrong_dates = _trip_dates_wrong(text)
+    if wrong_dates:
+        add(wrong_dates)
     if new_country:
-        add("approved_trip" if trip else "new_country")
+        add("approved_trip" if trip and not wrong_dates else "new_country")
     if vpn:
         add("vpn")
 
@@ -326,6 +408,11 @@ def find_clues(text: str) -> List[Dict[str, str]]:
              r"|\b(second|third|fourth)\s+(time|compromise)\b[^.;]{0,30}\b(compromised|month|week|year)\b|\bprevious\s+compromise\b", text):
         add("repeat_compromise")
 
+    if _reset_often(text):
+        add("many_resets")
+    if _confirmed_before(text):
+        add("confirmed_before")
+
     # Inbox rules
     if re.search(r"\b(inbox|mailbox|outlook|email|mail|forwarding)\s+(?:\w+\s+)?rule", text, re.I):
         hides = _said(r"\b(deleted?\s+items|deletes?|deleting|junk|archive[sd]?|hid(?:e|es|den|ing)|rss|mark(?:s|ed|ing)?\s+(?:\w+\s+){0,3}as\s+read)\b", text)
@@ -356,6 +443,13 @@ def find_clues(text: str) -> List[Dict[str, str]]:
             r"\b(differs?|different|look-?alike|spoofed|impersonat\w+|misspel\w+|one (?:character|letter)|recently changed|has changed|new bank)\b", text):
         add("scam_payment")
 
+    rushed = _said(r"\b(immediately|urgent(?:ly)?|asap|as soon as possible|right away|straight away|act (?:now|fast)|"
+                   r"within (?:the next )?\w+ (?:minutes?|hours?)|before it(?:'s| is) too late|"
+                   r"(?:will|to avoid)\b[^.;]{0,40}\b(?:lose|losing|locked|suspended|deleted|expire|missing))\b", text)
+    link = _said(r"\b(links?|urls?|qr codes?)\b|https?://", text)
+    if (sent or received) and link and rushed:
+        add("urgent_link_backed" if decide(_describe(keys))["verdict"] != FINE else "urgent_link")
+
     # Apps
     grant = _said(r"\b(granted|gave|given|accepted|approved|authorised|authorized|consented|allowed|installed)\b[^.;]{0,90}\b(app|application|add-?in|extension|plugin)\b", text)
     trusted_app = _said(r"\bapproved by (?:the )?(?:university|it|company|organisation)\b", text)
@@ -370,9 +464,23 @@ def find_clues(text: str) -> List[Dict[str, str]]:
     unusual = [k for k in keys if CLUES[k][0] != "Reassuring"]
     if unusual and re.search(r"\b(azure|entra|office\s*home|admin(?:istrat\w+)?|payroll|hr system|finance system|powershell)\b", app, re.I):
         add("sensitive_app")
-    if now["system"] and usual["system"] and not different and here and home and not new_country and len(here) == 1:
+    # The town and browser have to match too, not just the country and Windows version
+    town, usual_town = (re.split(r"[,(]", place)[0].strip().lower() for place in (location, usual_place))
+    same_town = bool(town) and bool(usual_town) and (town in usual_town or usual_town in town)
+    same_browser = not (now["browser"] and usual["browser"]) or now["browser"] == usual["browser"]
+    if now["system"] and usual["system"] and not different and same_browser and same_town and not new_country and len(here) <= 1:
         add("usual_sign_in")
 
+    # Lots of accounts doing the same normal thing (like a class signing in) is
+    # fine, so this is only Decisive if the rest of the alert is already suspicious
+    if _many_accounts(text):
+        suspicious = decide(_describe(keys))["verdict"] != FINE
+        add("many_accounts" if suspicious else "many_accounts_normal")
+    return _describe(keys)
+
+
+def _describe(keys: List[str]) -> List[Dict[str, str]]:
+    """Turn clue ids into full clues, strongest first."""
     order = ["Decisive", "Strong", "Medium", "Weak", "Reassuring"]
     clues = []
     for key in sorted(keys, key=lambda k: order.index(CLUES[k][0])):
@@ -390,6 +498,9 @@ def decide(clues: List[Dict[str, str]]) -> Dict[str, str]:
     """Apply the scoring rules. Returns the verdict and the rule that decided it."""
     ids = {c["id"] for c in clues}
     count = {s: sum(c["strength"] == s for c in clues) for s in ("Decisive", "Strong", "Medium", "Weak")}
+    if "confirmed_before" in ids:
+        # The user has already explained these two, so don't count them again
+        count["Weak"] -= len(ids & {"new_country", "vpn"})
     odd_sign_in = ids & {"new_country", "different_device", "two_countries", "two_countries_vpn", "old_windows"}
 
     if count["Decisive"]:
@@ -441,6 +552,14 @@ def next_steps(verdict: str, clues: List[Dict[str, str]]) -> List[str]:
         steps += ["Look up the link or file in a sandbox.", "Ask the user if they entered any details, and check the device for malware."]
     if "repeat_compromise" in ids:
         steps.append("Check the device for malware, and make sure the old password isn't being reused.")
+    if "many_accounts" in ids:
+        steps.append("Secure the other accounts too, and block the IP address if it isn't one the university uses.")
+    if "many_resets" in ids:
+        steps.append("Check the device for malware before the user picks another password.")
+    if ids & {"urgent_link", "urgent_link_backed"}:
+        steps += ["Check the link in a sandbox.", "If it is malicious, find out who clicked it."]
+    if ids & {"trip_days_off", "trip_far_off"}:
+        steps.append("Ask the user when they travelled. Don't suggest the answer.")
     if "app_permission" in ids:
         steps.append("Ask what the app is for, and remove its access if it isn't needed.")
     if "risky_sharing" in ids:
